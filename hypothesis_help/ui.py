@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hypothesis_help import CREDIT_TEXT
 from hypothesis_help.examples import EXAMPLES
 from hypothesis_help.rules import Option, Question, Questionnaire, TestResult
 from hypothesis_help.runner import PHASE3_MESSAGE, get_test_spec, run_test
@@ -112,6 +113,18 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.data_page)
         self.stack.addWidget(self.result_page)
         self.stack.addWidget(self.examples_page)
+
+        # แถบเครดิตด้านล่างของหน้าต่างหลัก (มองเห็นทุกหน้า)
+        status_bar = self.statusBar()
+        status_bar.setSizeGripEnabled(False)
+        status_bar.setStyleSheet(
+            "QStatusBar { border-top: 1px solid #E5E7EB; background-color: #F9FAFB; }"
+            "QStatusBar::item { border: none; }"
+        )
+        self.credit_label = QLabel(CREDIT_TEXT)
+        self.credit_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.credit_label.setStyleSheet("color: #6B7280; font-size: 11px; padding: 2px 8px;")
+        status_bar.addWidget(self.credit_label, 1)
 
         self._render()
 

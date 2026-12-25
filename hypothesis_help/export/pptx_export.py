@@ -12,6 +12,7 @@ from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls, qn
 from pptx.util import Inches, Pt
 
+from hypothesis_help import CREDIT_TEXT
 from hypothesis_help.report import (
     SECTION_CHARTS,
     SECTION_EXPLAIN,
@@ -26,6 +27,7 @@ from hypothesis_help.report import (
 )
 
 THAI_FONT = "Leelawadee UI"
+PPTX_AUTHOR = "Sakorn Srirattanasak"
 TITLE_FONT_PT = 24
 BODY_FONT_PT = 20
 TABLE_FONT_PT = 16
@@ -37,6 +39,12 @@ BODY_CHARS_PER_LINE = 54
 BODY_LINE_HEIGHT_PT = 30.0
 BODY_PARA_GAP_PT = 8.0
 MAX_BODY_HEIGHT_PT = 390.0  # น้อยกว่า 5.85 * 72 = 421.2 pt เพื่อเว้นขอบปลอดภัย
+
+# พื้นที่เครดิตท้ายสไลด์แรก (แยกออกจากกล่องเนื้อหาไม่ให้ซ้อนทับ)
+CREDIT_BOX_TOP_IN = 6.55
+CREDIT_BOX_HEIGHT_IN = 0.80
+FIRST_SLIDE_BODY_BOX_HEIGHT_IN = 5.15
+FIRST_SLIDE_MAX_BODY_HEIGHT_PT = 335.0
 
 MAX_TABLE_ROWS_PER_SLIDE = 7
 MAX_TABLE_HEIGHT_IN = 5.65
@@ -108,9 +116,14 @@ def _estimate_item_height_pt(item: _TextItem) -> float:
     return lines * BODY_LINE_HEIGHT_PT + BODY_PARA_GAP_PT
 
 
-def _add_bullet_lines(slide, items: list[_TextItem], top_in: float = BODY_BOX_TOP_IN) -> None:
+def _add_bullet_lines(
+    slide,
+    items: list[_TextItem],
+    top_in: float = BODY_BOX_TOP_IN,
+    height_in: float = BODY_BOX_HEIGHT_IN,
+) -> None:
     box = slide.shapes.add_textbox(
-        Inches(0.6), Inches(top_in), Inches(12.1), Inches(BODY_BOX_HEIGHT_IN)
+        Inches(0.6), Inches(top_in), Inches(12.1), Inches(height_in)
     )
     tf = box.text_frame
     tf.word_wrap = True
@@ -125,6 +138,23 @@ def _add_bullet_lines(slide, items: list[_TextItem], top_in: float = BODY_BOX_TO
             bold=item.is_bold,
             color=RGBColor(0x1F, 0x29, 0x37),
         )
+
+
+def _add_slide_credit(slide) -> None:
+    box = slide.shapes.add_textbox(
+        Inches(0.6), Inches(CREDIT_BOX_TOP_IN), Inches(12.1), Inches(CREDIT_BOX_HEIGHT_IN)
+    )
+    tf = box.text_frame
+    tf.word_wrap = True
+    p = tf.paragraphs[0]
+    run = p.add_run()
+    run.text = CREDIT_TEXT
+    _set_run_font(
+        run,
+        size_pt=BODY_FONT_PT,
+        bold=False,
+        color=RGBColor(0x6B, 0x72, 0x80),
+    )
 
 
 def _chunk_text_items(
@@ -253,6 +283,7 @@ def export_pptx(report: Report, output_path: str | Path) -> Path:
     """ส่งออก Report เป็นไฟล์ .pptx"""
     out = Path(output_path)
     prs = Presentation()
+    prs.core_properties.author = PPTX_AUTHOR
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
 
@@ -279,17 +310,17 @@ def export_pptx(report: Report, output_path: str | Path) -> Path:
         for note in report.extra_notes:
             summary_lines.append(_TextItem(note, is_bold=False))
 
-    if report.has_section(SECTION_TITLE) or summary_lines:
-        slide = _add_blank_slide(prs)
-        header = report.test_name if report.has_section(SECTION_TITLE) else "สรุปผลการทดสอบทางสถิติ"
-        _add_slide_title(slide, header)
-        if summary_lines:
-            chunks = _chunk_text_items(summary_lines)
-            _add_bullet_lines(slide, chunks[0])
-            for extra_chunk in chunks[1:]:
-                cont_slide = _add_blank_slide(prs)
-                _add_slide_title(cont_slide, f"{header} (ต่อ)")
-                _add_bullet_lines(cont_slide, extra_chunk)
+    first_slide = _add_blank_slide(prs)
+    header = report.test_name if report.has_section(SECTION_TITLE) else "สรุปผลการทดสอบทางสถิติ"
+    _add_slide_title(first_slide, header)
+    if summary_lines:
+        chunks = _chunk_text_items(summary_lines, max_height_pt=FIRST_SLIDE_MAX_BODY_HEIGHT_PT)
+        _add_bullet_lines(first_slide, chunks[0], height_in=FIRST_SLIDE_BODY_BOX_HEIGHT_IN)
+        for extra_chunk in chunks[1:]:
+            cont_slide = _add_blank_slide(prs)
+            _add_slide_title(cont_slide, f"{header} (ต่อ)")
+            _add_bullet_lines(cont_slide, extra_chunk)
+    _add_slide_credit(first_slide)
 
     # สไลด์คำเตือน & Normality
     extra_lines: list[_TextItem] = []

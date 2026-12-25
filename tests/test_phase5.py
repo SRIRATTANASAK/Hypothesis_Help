@@ -16,6 +16,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Pt
 from PySide6.QtWidgets import QApplication
 
+from hypothesis_help import CREDIT_TEXT
 from hypothesis_help.examples import EXAMPLES
 from hypothesis_help.explain import explain_result
 from hypothesis_help.export import export_docx, export_pdf, export_png, export_pptx
@@ -265,3 +266,46 @@ def test_manova_example_residuals_pass_anderson_darling() -> None:
     for g in per_group:
         assert g["is_normal"] is True
         assert g["ad_p"] is not None and g["ad_p"] > 0.05
+
+
+def test_export_credit_and_author_for_docx_and_pptx(tmp_path: Path) -> None:
+    ex = next(iter(EXAMPLES.values()))
+    df = ex.dataframe()
+    res = run_test(ex.test_name, df, ex.config)
+
+    expected_author = "Sakorn Srirattanasak"
+    section_cases = [
+        ("full", None),
+        ("filtered", [SECTION_STATS]),
+        ("empty", []),
+    ]
+
+    for label, selected in section_cases:
+        report = build_report(res, df, ex.config, selected_sections=selected)
+        docx_path = export_docx(report, tmp_path / f"credit_{label}.docx")
+        pptx_path = export_pptx(report, tmp_path / f"credit_{label}.pptx")
+
+        # ตรวจสอบ Word: author และข้อความเครดิตใน footer
+        doc = Document(str(docx_path))
+        assert doc.core_properties.author == expected_author
+        footer_text = "\n".join(
+            p.text for section in doc.sections for p in section.footer.paragraphs
+        )
+        assert CREDIT_TEXT in footer_text
+
+        # ตรวจสอบ PowerPoint: author และข้อความเครดิตบนสไลด์แรกไม่ซ้อนทับเนื้อหา
+        prs = Presentation(str(pptx_path))
+        assert prs.core_properties.author == expected_author
+        assert len(prs.slides) >= 1
+        first_slide = prs.slides[0]
+        credit_shapes = [
+            s
+            for s in first_slide.shapes
+            if s.has_text_frame and CREDIT_TEXT in s.text_frame.text
+        ]
+        assert len(credit_shapes) == 1
+        credit_shape = credit_shapes[0]
+        for other in first_slide.shapes:
+            if other.shape_id == credit_shape.shape_id:
+                continue
+            assert credit_shape.top >= other.top + other.height

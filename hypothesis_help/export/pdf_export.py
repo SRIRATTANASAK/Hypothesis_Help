@@ -9,6 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QByteArray, QMarginsF, QUrl
 from PySide6.QtGui import QImage, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 
+from hypothesis_help import CREDIT_TEXT
 from hypothesis_help.report import (
     SECTION_CHARTS,
     SECTION_EXPLAIN,
@@ -45,6 +46,7 @@ def build_report_html(
         "table { border-collapse: collapse; width: 100%; margin-top: 4px; margin-bottom: 8px; font-size: 8.5pt; }",
         "th, td { border: 1px solid #D1D5DB; padding: 4px 6px; text-align: left; }",
         "th { background-color: #F3F4F6; font-weight: bold; }",
+        ".credit { margin-top: 16px; color: #6B7280; font-size: 8.5pt; text-align: center; }",
         "</style></head><body>",
     ]
 
@@ -125,6 +127,7 @@ def build_report_html(
             else:
                 parts.append(f"<p><img src='{res_name}' width='{img_w}'/></p>")
 
+    parts.append(f"<p class='credit'>{html.escape(CREDIT_TEXT)}</p>")
     parts.append("</body></html>")
     return "".join(parts)
 

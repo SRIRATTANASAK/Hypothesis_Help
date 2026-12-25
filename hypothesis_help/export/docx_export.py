@@ -6,10 +6,12 @@ from io import BytesIO
 from pathlib import Path
 
 from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
+from hypothesis_help import CREDIT_TEXT
 from hypothesis_help.report import (
     SECTION_CHARTS,
     SECTION_EXPLAIN,
@@ -23,6 +25,7 @@ from hypothesis_help.report import (
 )
 
 THAI_FONT = "Leelawadee UI"
+DOC_AUTHOR = "Sakorn Srirattanasak"
 
 
 def _apply_thai_font_to_rpr(rpr, font_name: str = THAI_FONT) -> None:
@@ -75,11 +78,23 @@ def _add_paragraph_text(
     _set_run_font(run, size_pt=size_pt, bold=bold, color=color)
 
 
+def _add_footer_credit(doc: Document) -> None:
+    for section in doc.sections:
+        footer = section.footer
+        footer.is_linked_to_previous = False
+        p = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p.add_run(CREDIT_TEXT)
+        _set_run_font(run, size_pt=9, color=RGBColor(0x6B, 0x72, 0x80))
+
+
 def export_docx(report: Report, output_path: str | Path) -> Path:
     """ส่งออก Report เป็นไฟล์ .docx"""
     out = Path(output_path)
     doc = Document()
+    doc.core_properties.author = DOC_AUTHOR
     _configure_document_styles(doc)
+    _add_footer_credit(doc)
 
     if report.has_section(SECTION_TITLE):
         _add_heading_text(doc, report.test_name, level=1, color=RGBColor(0x1D, 0x4E, 0xD8))
